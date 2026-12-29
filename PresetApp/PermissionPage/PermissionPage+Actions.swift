@@ -1,6 +1,6 @@
 import SwiftUI
 import CoreLocation
-import PresetIOSPermission
+import PresetAppDependencies
 
 extension PermissionPage {
     /// Page-owned demonstration code. This is deliberately outside the permission package.

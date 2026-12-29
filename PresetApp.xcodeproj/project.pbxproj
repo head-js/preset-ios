@@ -40,7 +40,7 @@
 		5C0000000000000000000012 /* PermissionPage+Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000002 /* PermissionPage+Actions.swift */; };
 		5C0000000000000000000013 /* PermissionPage+Location.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000003 /* PermissionPage+Location.swift */; };
 		5C0000000000000000000014 /* PermissionPage+View.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000004 /* PermissionPage+View.swift */; };
-		5C0000000000000000000041 /* PresetIOSPermission in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000031 /* PresetIOSPermission */; };
+		5C0000000000000000000041 /* PresetAppDependencies in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000031 /* PresetAppDependencies */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -86,7 +86,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4B00000000000000000000C3 /* PresetDeviceInfo in Frameworks */,
-				5C0000000000000000000041 /* PresetIOSPermission in Frameworks */,
+				5C0000000000000000000041 /* PresetAppDependencies in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -231,7 +231,7 @@
 			name = PresetApp;
 			packageProductDependencies = (
 				4B00000000000000000000C2 /* PresetDeviceInfo */,
-				5C0000000000000000000031 /* PresetIOSPermission */,
+				5C0000000000000000000031 /* PresetAppDependencies */,
 			);
 			productName = PresetApp;
 			productReference = 4B0000000000000000000010 /* PresetApp.app */;
@@ -263,7 +263,7 @@
 			mainGroup = 4B0000000000000000000030 /* Root */;
 			packageReferences = (
 				4B00000000000000000000C1 /* XCLocalSwiftPackageReference "PresetDeviceInfo" */,
-				5C0000000000000000000030 /* XCLocalSwiftPackageReference "." */,
+				5C0000000000000000000030 /* XCLocalSwiftPackageReference "PresetApp/Dependencies" */,
 			);
 			productRefGroup = 4B0000000000000000000032 /* Products */;
 			projectDirPath = "";
@@ -461,9 +461,9 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = PresetDeviceInfo;
 		};
-		5C0000000000000000000030 /* XCLocalSwiftPackageReference "." */ = {
+		5C0000000000000000000030 /* XCLocalSwiftPackageReference "PresetApp/Dependencies" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ".";
+			relativePath = PresetApp/Dependencies;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -473,10 +473,10 @@
 			package = 4B00000000000000000000C1 /* XCLocalSwiftPackageReference "PresetDeviceInfo" */;
 			productName = PresetDeviceInfo;
 		};
-		5C0000000000000000000031 /* PresetIOSPermission */ = {
+		5C0000000000000000000031 /* PresetAppDependencies */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 5C0000000000000000000030 /* XCLocalSwiftPackageReference "." */;
-			productName = PresetIOSPermission;
+			package = 5C0000000000000000000030 /* XCLocalSwiftPackageReference "PresetApp/Dependencies" */;
+			productName = PresetAppDependencies;
 		};
 
 /* End XCSwiftPackageProductDependency section */

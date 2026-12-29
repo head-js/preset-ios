@@ -9,6 +9,15 @@
           "revision": "1ccec73d2417b9c46aade552d6b2752e40e15a93",
           "version": "12.0.0"
         }
+      },
+      {
+        "package": "PresetIOS",
+        "repositoryURL": "https://github.com/head-js/preset-ios.git",
+        "state": {
+          "branch": null,
+          "revision": "691f8bf11cadd00c8e728001151cfe9f91bf1534",
+          "version": "0.0.1"
+        }
       }
     ]
   },
