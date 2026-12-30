@@ -1,8 +1,8 @@
 import SwiftUI
 
 final class HomePage: UIHostingController<HomePage.View> {
-    init() {
-        super.init(rootView: View())
+    init(onGotoPermission: @escaping () -> Void) {
+        super.init(rootView: View(onGotoPermission: onGotoPermission))
     }
 
     @objc required dynamic init?(coder: NSCoder) {

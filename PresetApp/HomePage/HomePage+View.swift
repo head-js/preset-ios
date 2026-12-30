@@ -3,6 +3,7 @@ import PresetDeviceInfo
 
 extension HomePage {
     struct View: SwiftUI.View {
+        let onGotoPermission: () -> Void
         private let connectivityHelper = ConnectivityHelper()
         private let deviceIdentityRepository = DeviceIdentityRepository()
         private let deviceInfoRepository = DeviceInfoRepository()
@@ -18,6 +19,10 @@ extension HomePage {
 
         var body: some SwiftUI.View {
             List {
+                Section(header: Text("Infrastructure")) {
+                    Button("Permission") { onGotoPermission() }
+                        .accessibilityIdentifier("home.permission")
+                }
                 Section(header: Text("Network")) {
                     Text(statusText)
                         .font(.system(size: 16))

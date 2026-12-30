@@ -13,7 +13,9 @@ final class MainStage: UITabBarController, UITabBarControllerDelegate {
     }
 
     private func makeBottomNavigationControllers() -> [UIViewController] {
-        let homePage = HomePage()
+        let homePage = HomePage { [weak self] in
+            self?.navigationController?.pushViewController(PermissionPage(), animated: true)
+        }
         homePage.tabBarItem = UITabBarItem(
             title: "Home",
             image: UIImage(systemName: "house"),
