@@ -23,7 +23,12 @@
 	<key>NSUserTrackingUsageDescription</key>
 	<string>This identifier will be used to deliver personalized ads to you.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>用于在你主动操作权限演示时申请前台定位，并验证授权后的位置读取。</string>
+	<string>用于在你点击定位按钮时，显示当前位置或最近已知位置。</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>PresetIOSPermission.requestTemporaryFullAccuracyAuthorization</key>
+		<string>用于在你选择精确定位时，临时获取精确定位权限以显示位置。</string>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIApplicationSceneManifest</key>

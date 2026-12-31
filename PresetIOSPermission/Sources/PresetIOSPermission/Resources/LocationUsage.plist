@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>用于在你使用定位功能时确定你所在的区域。</string>
+    <key>NSLocationTemporaryUsageDescriptionDictionary</key>
+    <dict>
+        <key>PresetIOSPermission.requestTemporaryFullAccuracyAuthorization</key>
+        <string>用于在你使用需要精确位置的功能时，临时获取精确定位权限。</string>
+    </dict>
+</dict>
+</plist>

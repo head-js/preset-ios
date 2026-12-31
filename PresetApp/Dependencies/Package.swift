@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "PresetAppDependencies", targets: ["PresetAppDependencies"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/head-js/preset-ios.git", exact: "0.0.1"),
+        .package(url: "https://github.com/head-js/preset-ios.git", exact: "0.0.2"),
     ],
     targets: [
         .target(

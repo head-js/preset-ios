@@ -4,39 +4,47 @@ import UIKit
 import PermissionsKit
 import LocationPermission
 
-/// Internal third-party adapter. No coordinate reads or business actions.
+struct LocationUsage {
+    static let purposeKey = "PresetIOSPermission.requestTemporaryFullAccuracyAuthorization"
+
+    static func hasDescription(temporaryFullAccuracy: Bool, lookup: (String) -> Any?) -> Bool {
+        let description: String?
+        if temporaryFullAccuracy {
+            let entries = lookup("NSLocationTemporaryUsageDescriptionDictionary") as? [String: Any]
+            description = entries?[purposeKey] as? String
+        } else {
+            description = lookup("NSLocationWhenInUseUsageDescription") as? String
+        }
+        return description?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+    }
+}
+
+/// All manager access is on main. PermissionsKit handles the initial foreground prompt.
 final class LocationAuthorization {
-    private let permission = PermissionsKit.Permission.location(access: .whenInUse)
-    private lazy var statusManager = CLLocationManager()
+    private lazy var permission = PermissionsKit.Permission.location(access: .whenInUse)
+    private lazy var manager = CLLocationManager()
 
-    func check() -> PermissionStatus {
-        Self.whenInUseStatus(for: statusManager.authorizationStatus)
+    func authorizationState() -> LocationAuthorizationState {
+        LocationAuthorizationState(scope: manager.authorizationStatus, accuracy: manager.accuracyAuthorization)
     }
 
-    static func whenInUseStatus(for authorization: CLAuthorizationStatus) -> PermissionStatus {
-        // Read a single system snapshot. PermissionsKit folds restricted and unknown into denied.
-        switch authorization {
-        case .authorizedWhenInUse, .authorizedAlways: return .authorized
-        case .notDetermined: return .notDetermined
-        case .denied: return .denied
-        case .restricted: return .restricted
-        @unknown default: return .unknown
+    func requestIssue(temporaryFullAccuracy: Bool) -> String? {
+        guard LocationUsage.hasDescription(temporaryFullAccuracy: temporaryFullAccuracy,
+                                           lookup: Bundle.main.object(forInfoDictionaryKey:)) else {
+            return "configurationMissing"
         }
-    }
-
-    /// Validate only when an actual system request is necessary, never during check().
-    func requestIssue() -> (PermissionFailureReason, String)? {
-        guard let value = Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") as? String,
-              !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return (.configurationMissing, "Missing NSLocationWhenInUseUsageDescription.")
-        }
-        guard UIApplication.shared.applicationState == .active else {
-            return (.unavailable, "Location authorization requires an active app.")
-        }
+        guard UIApplication.shared.applicationState == .active else { return "unavailable" }
         return nil
     }
 
-    func request(_ completion: @escaping () -> Void) {
-        permission.request { completion() }
+    func request(temporaryFullAccuracy: Bool, completion: @escaping (String?) -> Void) {
+        guard temporaryFullAccuracy else {
+            permission.request { completion(nil) }
+            return
+        }
+        manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: LocationUsage.purposeKey) { error in
+            guard let error else { completion(nil); return }
+            completion((error as? CLError)?.code == .promptDeclined ? "promptDeclined" : "requestFailed")
+        }
     }
 }

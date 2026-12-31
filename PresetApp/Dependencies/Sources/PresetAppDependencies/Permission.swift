@@ -2,4 +2,4 @@ public import PresetIOSPermission
 
 public typealias PermissionController = PresetIOSPermission.PermissionController
 public typealias PermissionCall = PresetIOSPermission.PermissionCall
-public typealias PermissionFailure = PresetIOSPermission.PermissionFailure
+public typealias PermissionReason = PresetIOSPermission.PermissionReason

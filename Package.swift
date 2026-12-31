@@ -16,7 +16,8 @@ let package = Package(
             dependencies: [
                 .product(name: "LocationPermission", package: "PermissionsKit"),
             ],
-            path: "PresetIOSPermission/Sources/PresetIOSPermission"
+            path: "PresetIOSPermission/Sources/PresetIOSPermission",
+            resources: [.copy("Resources/LocationUsage.plist")]
         ),
     ],
     swiftLanguageModes: [.v5]

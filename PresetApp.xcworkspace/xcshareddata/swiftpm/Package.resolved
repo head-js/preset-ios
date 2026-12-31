@@ -15,8 +15,8 @@
         "repositoryURL": "https://github.com/head-js/preset-ios.git",
         "state": {
           "branch": null,
-          "revision": "691f8bf11cadd00c8e728001151cfe9f91bf1534",
-          "version": "0.0.1"
+          "revision": "5ed824b1472b8b292df2a568ca46dd8afbf0efc4",
+          "version": "0.0.2"
         }
       }
     ]

@@ -1,43 +1,51 @@
 import Foundation
 
-/// Both check and request accept the exact name `location.whenInUse`.
-/// Always authorization also satisfies this condition. Neither `location` nor
-/// `location.always` is a supported permission name.
-/// Success means every requested authorization condition is satisfied, never that data exists.
-/// Both terminal callbacks run once on main. The controller does not need to be retained.
+/// Checks and requests only the foreground permissions explicitly supplied by the caller.
+///
+/// - `LOCATION.COARSE.WHEN_IN_USE` accepts reduced or full accuracy authorization.
+/// - `LOCATION.FINE.WHEN_IN_USE` requires full accuracy authorization. It never falls back to COARSE.
+///
+/// The SDK ships default usage descriptions in `LocationUsage.plist`. The built app's Info.plist
+/// must contain the corresponding entries for the prompts it uses. The temporary purpose key
+/// is `PresetIOSPermission.requestTemporaryFullAccuracyAuthorization`. A package resource cannot replace the app's privacy declarations.
+///
+/// Both methods throw `InvalidPermissionError` on the calling thread for any other name,
+/// without invoking callbacks. Otherwise exactly one callback runs on main, in input order,
+/// including duplicates. A nonempty, fully granted batch goes to `onGranted`. All other
+/// results go to `onDenied`, including an empty array for an empty input.
 public final class PermissionController {
+    private let location = LocationAuthorization()
+
     public init() {}
 
-    /// Query only: no prompt, request configuration validation, or active-request cancellation.
+    /// Reads current authorization without prompting, checking configuration or cancelling a request.
     public func check(
         _ permissions: [String],
-        onSuccess: @escaping () -> Void,
-        onFailure: @escaping (PermissionFailure) -> Void
-    ) {
-        permissionOnMain {
-            let names = normalized(permissions)
-            guard valid(names) else { onFailure(failure(.invalidRequest, names: names)); return }
-            let states = AuthorizationStore.states(names)
-            if states.allSatisfy({ $0.status == .authorized }) { onSuccess() }
-            else {
-                let reason: PermissionFailureReason = states.contains { $0.status == .unsupported } ? .unsupported : .notGranted
-                onFailure(failure(reason, names: names, states: states))
-            }
+        onGranted: @escaping ([PermissionReason]) -> Void,
+        onDenied: @escaping ([PermissionReason]) -> Void
+    ) throws {
+        let requirements = try permissions.map(LocationRequirement.init)
+        permissionOnMain { [location] in
+            let results = location.authorizationState().results(for: requirements)
+            (allGranted(results) ? onGranted : onDenied)(results)
         }
     }
 
-    /// Request explicitly; already-authorized calls succeed without showing a prompt.
-    /// Cancellation is opt-in and logical: it cannot dismiss an iOS system prompt.
+    /// Requests at most one prompt. An existing grant succeeds immediately. An initial
+    /// reduced grant fails FINE. A later explicit FINE request can seek temporary full accuracy.
+    /// Retaining the controller or token is optional. Only explicit cancellation cancels the call.
     @discardableResult
     public func request(
         _ permissions: [String],
-        onSuccess: @escaping () -> Void,
-        onFailure: @escaping (PermissionFailure) -> Void
-    ) -> PermissionCall {
+        onGranted: @escaping ([PermissionReason]) -> Void,
+        onDenied: @escaping ([PermissionReason]) -> Void
+    ) throws -> PermissionCall {
+        let requirements = try permissions.map(LocationRequirement.init)
         let token = PermissionCall()
-        permissionOnMain {
-            let operation = AuthorizationRequest(names: normalized(permissions), token: token,
-                                                 onSuccess: onSuccess, onFailure: onFailure)
+        permissionOnMain { [location] in
+            let operation = AuthorizationRequest(requirements, location: location, token: token) { results in
+                (allGranted(results) ? onGranted : onDenied)(results)
+            }
             token.bind { [weak operation] in permissionOnMain { operation?.cancel() } }
             operation.begin()
         }
@@ -45,122 +53,72 @@ public final class PermissionController {
     }
 }
 
-private func normalized(_ names: [String]) -> [String] {
-    var seen = Set<String>()
-    return names.filter { seen.insert($0).inserted }
+private func allGranted(_ results: [PermissionReason]) -> Bool {
+    !results.isEmpty && results.allSatisfy(\.granted)
 }
 
-private func valid(_ names: [String]) -> Bool {
-    !names.isEmpty && !names.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-}
-
-private func failure(_ reason: PermissionFailureReason, names: [String],
-                     states: [PermissionState] = [], message: String = "") -> PermissionFailure {
-    let granted = Set(states.filter { $0.status == .authorized }.map(\.permission))
-    return PermissionFailure(reason: reason, permissions: names.filter { !granted.contains($0) },
-                             states: states, message: message)
-}
-
-/// Main-queue-only authorization resources; never stores pages, UI objects, or business data.
-private enum AuthorizationStore {
-    static let location = LocationAuthorization()
-    // PermissionsKit uses a static location handler. Keep ownership until the real callback,
-    // including after logical cancellation, so another request cannot overwrite that handler.
-    static var active: AuthorizationRequest?
-
-    static func states(_ names: [String]) -> [PermissionState] {
-        names.map { name in
-            PermissionState(permission: name, status: name == "location.whenInUse" ? location.check() : .unsupported)
-        }
-    }
-
-    static func release(_ request: AuthorizationRequest) {
-        if active === request { active = nil }
-    }
-}
-
+/// Main queue only. PermissionsKit's foreground handler is shared across controller instances.
 private final class AuthorizationRequest {
-    private let names: [String]
-    private let token: PermissionCall
-    private var onSuccess: (() -> Void)?
-    private var onFailure: ((PermissionFailure) -> Void)?
-    private var states: [PermissionState] = []
-    private var prompted = false
-    private var backendPending = false
-    private var completed = false
+    private static var active: AuthorizationRequest?
 
-    init(names: [String], token: PermissionCall, onSuccess: @escaping () -> Void,
-         onFailure: @escaping (PermissionFailure) -> Void) {
-        self.names = names
+    private let requirements: [LocationRequirement]
+    private let location: LocationAuthorization
+    private let token: PermissionCall
+    private var completion: (([PermissionReason]) -> Void)?
+
+    init(_ requirements: [LocationRequirement], location: LocationAuthorization, token: PermissionCall,
+         completion: @escaping ([PermissionReason]) -> Void) {
+        self.requirements = requirements
+        self.location = location
         self.token = token
-        self.onSuccess = onSuccess
-        self.onFailure = onFailure
+        self.completion = completion
     }
 
     func begin() {
-        guard !completed else { return }
-        guard valid(names) else { fail(.invalidRequest); return }
-        evaluate()
-    }
+        guard completion != nil else { return } // Cancelled before the main queue ran.
+        guard !requirements.isEmpty else { finish([]); return }
 
-    private func evaluate() {
-        guard !completed else { return }
-        states = AuthorizationStore.states(names)
-        if states.allSatisfy({ $0.status == .authorized }) { finish(nil); return }
-        // Preflight the entire batch before prompting. A partial grant never means success.
-        if let blocked = states.first(where: { $0.status != .authorized && $0.status != .notDetermined }) {
-            switch blocked.status {
-            case .denied: fail(.denied)
-            case .restricted: fail(.restricted)
-            case .unsupported: fail(.unsupported)
-            default: fail(.requestFailed)
-            }
+        let state = location.authorizationState()
+        let results = state.results(for: requirements)
+        guard !allGranted(results) else { finish(results); return }
+
+        // Only a missing FINE grant on an already authorized scope can trigger an upgrade.
+        let upgrade = state.hasForegroundAccess && state.accuracy == .reducedAccuracy &&
+            requirements.contains(where: \.requiresFullAccuracy)
+        guard state.scope == .notDetermined || upgrade else { finish(results); return }
+        guard Self.active == nil else {
+            finish(state.results(for: requirements, issue: "requestInProgress"))
             return
         }
-        guard !prompted else {
-            fail(.requestFailed, message: "Backend completed without resolving authorization.")
+        if let issue = location.requestIssue(temporaryFullAccuracy: upgrade) {
+            finish(state.results(for: requirements, issue: issue))
             return
         }
-        guard AuthorizationStore.active == nil else { fail(.requestInProgress); return }
-        if let issue = AuthorizationStore.location.requestIssue() {
-            fail(issue.0, message: issue.1)
-            return
-        }
-        AuthorizationStore.active = self
-        prompted = true
-        backendPending = true
-        let once = CompletionFlag()
-        AuthorizationStore.location.request { [weak self] in
-            // Wait one main-queue turn for PermissionsKit to release its static handler
-            // before allowing user callbacks to reenter request().
+
+        Self.active = self
+        location.request(temporaryFullAccuracy: upgrade) { [weak self] issue in
+            // Let PermissionsKit clear its static handler before callbacks can reenter.
             DispatchQueue.main.async {
-                guard !once.completed else { return }
-                once.completed = true
-                guard let self = self else { return }
-                self.backendPending = false
-                if self.completed { AuthorizationStore.release(self) }
-                else { self.evaluate() } // Requery real state, not a persisted boolean.
+                guard let self, Self.active === self else { return }
+                Self.active = nil
+                guard self.completion != nil else { return }
+                let current = self.location.authorizationState()
+                let failure = current.scope == .notDetermined ? "requestFailed" : issue
+                self.finish(current.results(for: self.requirements, issue: failure))
             }
         }
     }
 
-    func cancel() { fail(.cancelled, message: "Cancelled by caller.") }
-
-    private func fail(_ reason: PermissionFailureReason, message: String = "") {
-        finish(failure(reason, names: names, states: states, message: message))
+    func cancel() {
+        // Keep the active slot until the real system completion, even after detaching callbacks.
+        guard completion != nil else { return }
+        finish(location.authorizationState().results(for: requirements, issue: "cancelled"))
     }
 
-    private func finish(_ failure: PermissionFailure?) {
-        guard !completed else { return }
-        completed = true
+    private func finish(_ results: [PermissionReason]) {
+        let callback = completion
+        completion = nil
         token.disarm()
-        if !backendPending { AuthorizationStore.release(self) }
-        let success = onSuccess
-        let failed = onFailure
-        onSuccess = nil
-        onFailure = nil
-        if let failure = failure { failed?(failure) } else { success?() }
+        callback?(results)
     }
 }
-
-private final class CompletionFlag { var completed = false }
